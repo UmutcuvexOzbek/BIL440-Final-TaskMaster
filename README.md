@@ -35,7 +35,7 @@ Proje, **Client-Server** mimarisi üzerine inşa edilmiştir:
 
 Projeyi yerel ortamınızda çalıştırmak için aşağıdaki adımları izleyin.
 
-### 1. Backend Kurulumu (FastAPI)
+
 
 ```bash
 # Backend klasörüne git
