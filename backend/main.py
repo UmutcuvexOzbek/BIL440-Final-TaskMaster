@@ -9,6 +9,8 @@ from datetime import datetime
 from fastapi import FastAPI, Depends, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
+import google.generativeai as genai
+import os
 
 DATABASE_URL = "sqlite:///./tasks.db"
 app = FastAPI()
@@ -100,3 +102,46 @@ def delete_task(task_id: int, db: Session = Depends(get_db)):
 Base.metadata.create_all(bind=engine)
 
 
+# --- YZ ANALİZ MODÜLÜ ---
+
+# BURAYA KENDİ KEYİNİ YAPIŞTIR
+genai.configure(api_key="AIzaSyD7GbB6Ks-32SwcM122zfIXewzwwFII7fo") 
+
+class AnalysisResponse(BaseModel):
+    analysis: str
+
+@app.post("/analyze/", response_model=AnalysisResponse)
+def analyze_tasks(db: Session = Depends(get_db)):
+    # 1. Tüm görevleri veritabanından çek
+    tasks = db.query(Task).filter(Task.is_completed == False).all()
+    
+    if not tasks:
+        return {"analysis": "Analiz edilecek aktif görev bulunmuyor."}
+
+    # 2. Görevleri metne dök (Prompt Hazırlığı)
+    tasks_text = "\n".join([
+        f"- ID:{t.id} | Görev: {t.title} | Öncelik: {t.priority} | Tarih: {t.deadline} | Açıklama: {t.description}"
+        for t in tasks
+    ])
+
+    # 3. YZ'ye gönderilecek emir (Prompt)
+    prompt = f"""
+    Sen uzman bir proje yöneticisisin. Aşağıdaki görev listesini analiz et:
+    
+    {tasks_text}
+    
+    Lütfen şu 3 başlıkta kısa ve net bir rapor yaz (Türkçe):
+    1. 🚨 **Risk Analizi:** Hangi görevlerin süresi çok daralmış veya gecikme riski var?
+    2. 🔄 **Öncelik Önerisi:** Hangi görevlerin önceliği artırılmalı veya düşürülmeli? Neden?
+    3. 💡 **Akıllı Tavsiye:** Bu iş yükünü yönetmek için bir strateji önerisi.
+    
+    Cevabı Markdown formatında ver.
+    """
+
+    try:
+        # 4. Gemini Pro modelini çağır
+        model = genai.GenerativeModel('gemini-2.5-flash')
+        response = model.generate_content(prompt)
+        return {"analysis": response.text}
+    except Exception as e:
+        return {"analysis": f"YZ servisine bağlanırken hata oluştu: {str(e)}"}
