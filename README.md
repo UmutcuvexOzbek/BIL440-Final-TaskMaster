@@ -56,3 +56,12 @@ pip install -r requirements.txt
 
 # Sunucuyu başlat
 uvicorn main:app --reload
+
+# Frontend klasörüne git
+cd frontend
+
+# Paketleri yükle
+npm install
+
+# Uygulamayı başlat
+npm run dev
